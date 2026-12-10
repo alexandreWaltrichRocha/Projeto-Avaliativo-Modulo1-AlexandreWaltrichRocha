@@ -1,0 +1,25 @@
+# ----- Credenciais (NUNCA versionar) -----
+.env
+
+# ----- Dados baixados/locais (NUNCA versionar) -----
+data/
+*.zip
+*.csv
+
+# ----- Ambiente virtual do Python (cada um cria o seu) -----
+.venv/
+venv/
+
+# ----- Python -----
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ----- Editores e sistema operacional -----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*
+
+# A pasta graficos/ e a docs/ VAO para o Git (fazem parte da entrega).

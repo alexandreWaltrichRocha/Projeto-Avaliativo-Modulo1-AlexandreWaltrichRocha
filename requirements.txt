@@ -1,0 +1,10 @@
+# Dependencias do projeto (Python 3.10 a 3.13)
+gdown>=5.2.0,<6                      # baixar os dados do Google Drive
+pandas>=2.2.3,<3                     # leitura dos CSVs em blocos (chunks)
+mysql-connector-python>=9.0.0,<10    # conexao com o MySQL
+
+# Camada Gold (notebook):
+matplotlib>=3.9,<4                   # graficos
+seaborn>=0.13.2,<0.14                # graficos com visual mais bonito
+jupyter>=1.0.0                       # rodar o notebook
+ipykernel>=6.0                       # permite o VS Code usar o .venv no notebook
