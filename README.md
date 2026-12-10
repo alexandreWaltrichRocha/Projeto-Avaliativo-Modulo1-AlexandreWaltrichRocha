@@ -1,6 +1,6 @@
 # Transparência no Cartão Corporativo do Governo Federal (2025)
 
-**Autor(a):** [SEU NOME] · **Turma:** 09 · **Módulo 1:** Análise de Dados com Python
+**Autor(a):** Alexandre Waltrich Rocha · **Turma:** 09 · **Módulo 1:** Análise de Dados com Python
 
 ## 1. O problema
 
@@ -69,8 +69,8 @@ Pré-requisitos: **Python 3.10 a 3.13**, **MySQL 8** em execução e **Git**.
 1. Clone o repositório e entre na pasta:
 
    ```bash
-   git clone https://github.com/<SEU_USUARIO>/Projeto-Avaliativo-Modulo1-<SEU_NOME>.git
-   cd Projeto-Avaliativo-Modulo1-<SEU_NOME>
+   git clone https://github.com/alexandreWaltrichRocha/Projeto-Avaliativo-Modulo1-AlexandreWaltrichRocha.git
+   cd Projeto-Avaliativo-Modulo1-AlexandreWaltrichRocha
    ```
 
 2. Crie o ambiente virtual e instale as dependências:
