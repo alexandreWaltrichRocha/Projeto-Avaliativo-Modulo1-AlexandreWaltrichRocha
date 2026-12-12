@@ -19,6 +19,7 @@ O Cartão de Pagamento do Governo Federal (CPGF), o "cartão corporativo", tem o
 | matplotlib e seaborn | Gráficos exportados em PNG na pasta `graficos/` |
 | Jupyter Notebook | Análise (SQL, tabelas, gráficos e conclusões) em `notebooks/3_analise.ipynb` |
 | Arquitetura Medallion | Organização em camadas Raw → Silver → Gold |
+| Docker Compose | MySQL pronto com um comando (`docker compose up -d`), igual em qualquer computador |
 | Git e GitHub | Versionamento, com uma branch por etapa e commits curtos |
 
 ## 3. Arquitetura do pipeline
@@ -42,6 +43,20 @@ GOLD    vw_transacao_completa, gold_gasto_orgao_mes (tabela), vw_gold_gasto_orga
 - **Gold:** consultas SQL que respondem às perguntas de negócio, mais um resumo mensal por órgão superior, gravado como **tabela** (uma "foto" dos números) e como **VIEW** (recalcula a cada uso).
 - **Conferência do pipeline (12 meses):** 160.799 linhas na Raw → 160.799 transações na Silver (189 órgãos, 1.215 unidades gestoras e 38.482 favorecidos).
 
+### Qualidade dos dados
+
+O pipeline corrige as "armadilhas" do dado bruto, e o script `scripts/validar.py` **prova com números** que nada se perdeu no caminho.
+
+| Problema no dado bruto | O que o pipeline faz |
+|---|---|
+| Valores em texto com vírgula (`1.272,97`) | Convertidos para `DECIMAL(12,2)` |
+| Datas em texto `DD/MM/AAAA` e mês/ano separados | Convertidas para `DATE` (a do extrato vira o dia 1 do mês) |
+| Códigos falsos no lugar do CNPJ/CPF (`-1`, `-2`, `-11`) | Viram `NULL` e não entram em `silver_favorecido` |
+| Transações sigilosas (portador "Sigiloso", sem CPF e sem data) | Marcadas com `sigilosa = 1`, com os campos vazios como `NULL` |
+| Órgão, unidade e favorecido repetidos em milhares de linhas | Normalizados em tabelas próprias, com `SELECT DISTINCT` e chaves |
+
+O `validar.py` roda **13 verificações**, entre elas: mesmo número de linhas na Raw e na Silver (160.799), **soma dos valores idêntica** (R$ 122.252.502,30), contagem de órgãos, unidades e favorecidos igual à da Raw, 12 meses carregados, nenhuma chave estrangeira "órfã", nenhum código falso sobrando e nenhuma transação sigilosa mostrando dados que deveriam ser ocultos. Se qualquer uma falhar, o script termina com erro.
+
 ## 4. Diagrama Entidade-Relacionamento (DER)
 
 ![DER da camada Silver](docs/der.png)
@@ -64,7 +79,9 @@ GOLD    vw_transacao_completa, gold_gasto_orgao_mes (tabela), vw_gold_gasto_orga
 
 ## 5. Como executar
 
-Pré-requisitos: **Python 3.10 a 3.13**, **MySQL 8** em execução e **Git**.
+> **Só quer ver os resultados?** O notebook já está executado: abra `notebooks/3_analise.ipynb` direto aqui no GitHub, sem instalar nada. Os gráficos estão na pasta `graficos/`.
+
+Pré-requisitos: **Python 3.10 a 3.13**, **Git** e um MySQL 8, que pode ser **o do Docker** (opção A, a mais simples, funciona igual em Windows, macOS e Linux) ou um **MySQL já instalado** (opção B).
 
 1. Clone o repositório e entre na pasta:
 
@@ -81,17 +98,30 @@ Pré-requisitos: **Python 3.10 a 3.13**, **MySQL 8** em execução e **Git**.
    pip install -r requirements.txt
    ```
 
-3. Crie o arquivo de credenciais a partir do modelo e coloque a **sua** senha do MySQL (o `.env` não vai para o Git):
+3. Crie o arquivo de credenciais a partir do modelo (o `.env` não vai para o Git):
 
    ```bash
    cp .env.example .env             # Windows: copy .env.example .env
    ```
 
-4. Crie o banco e as tabelas (pelo MySQL Workbench: *File > Open SQL Script* e execute, ou pelo terminal):
+   Abra o `.env` e troque `sua_senha_aqui` por uma senha à sua escolha. **Se for usar o Docker, troque também `MYSQL_HOST=localhost` por `MYSQL_HOST=127.0.0.1`.**
 
-   ```bash
-   mysql -u root -p < sql/0_criar_banco.sql
-   ```
+4. Crie o banco e as tabelas:
+
+   - **Opção A, Docker:** sobe o MySQL e cria o banco e as tabelas sozinho, usando a senha do `.env`:
+
+     ```bash
+     docker compose up -d
+     docker compose ps                # aguarde o status "healthy" (cerca de 30 segundos)
+     ```
+
+     Para desligar: `docker compose down`. Para apagar tudo e recomeçar: `docker compose down -v`.
+
+   - **Opção B, MySQL instalado:** use a mesma senha do seu MySQL no `.env` e rode (ou abra o arquivo no MySQL Workbench: *File > Open SQL Script*):
+
+     ```bash
+     mysql -u root -p < sql/0_criar_banco.sql
+     ```
 
 5. Confira o ambiente:
 
@@ -108,13 +138,19 @@ Pré-requisitos: **Python 3.10 a 3.13**, **MySQL 8** em execução e **Git**.
 
    > Se o download do Google Drive falhar, copie o arquivo `cpgf_2025.zip` para a pasta `data/` e rode o script de novo: ele detecta o arquivo e pula o download.
 
-7. Abra o notebook e execute as células de cima para baixo (isso também gera os PNGs em `graficos/`):
+7. Valide a qualidade dos dados (deve terminar com "as 13 verificações passaram"):
+
+   ```bash
+   python scripts/validar.py
+   ```
+
+8. Abra o notebook e execute as células de cima para baixo (isso também gera os PNGs em `graficos/`):
 
    ```bash
    jupyter notebook notebooks/3_analise.ipynb
    ```
 
-Os scripts são **idempotentes**: pode rodar os passos 4, 6 e 7 mais de uma vez sem duplicar registros.
+Os scripts são **idempotentes**: pode rodar os passos 6, 7 e 8 mais de uma vez sem duplicar registros.
 
 ## 6. Principais insights
 
@@ -170,4 +206,4 @@ O IBGE sacou R$ 5,57 milhões, **63%** do seu gasto, e, junto com a Polícia Fed
 - A base **não informa o que foi comprado**, e o nome que consta como favorecido pode ser uma intermediadora de pagamento.
 - Há **um único ano** (2025): não dá para dizer se os padrões, como o pico de dezembro, se repetem.
 - A busca por intermediadoras é feita pelo **nome** (`LIKE`) e, por isso, é aproximada.
-- **Melhorias:** incluir os anos anteriores para comparar sazonalidade; classificar os favorecidos por atividade econômica (CNAE) para ir além das intermediadoras; criar um painel (dashboard) a partir das tabelas Gold; agendar a carga mensal automaticamente; e adicionar testes automáticos de qualidade de dados (por exemplo, a soma da Silver igual à da Raw).
+- **Melhorias:** incluir os anos anteriores para comparar sazonalidade; classificar os favorecidos por atividade econômica (CNAE) para ir além das intermediadoras; criar um painel (dashboard) a partir das tabelas Gold; agendar a carga mensal automaticamente; e executar o `validar.py` a cada carga, por exemplo em um fluxo de CI no GitHub Actions, para barrar dados quebrados.
