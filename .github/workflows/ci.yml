@@ -1,0 +1,70 @@
+# Integracao continua (CI): a cada push o GitHub roda os testes sozinho.
+# Extra de DevOps: nao faz parte do enunciado, so mostra que o pipeline e
+# reprodutivel e verificavel. Usa uma amostra SINTETICA (nenhum dado real).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Pipeline e testes (amostra sintetica)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: senha_de_teste   # banco descartavel, existe so durante o teste
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -psenha_de_teste --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: senha_de_teste
+      MYSQL_DATABASE: cartao_corporativo
+      CPGF_PIPELINE_TESTE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Instala as dependencias
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Confere a sintaxe dos scripts
+        run: python -m compileall -q scripts tests
+
+      - name: Cria o banco e as tabelas (sql/0_criar_banco.sql)
+        run: mysql -h 127.0.0.1 -uroot -psenha_de_teste < sql/0_criar_banco.sql
+
+      - name: Roda os testes (unitarios + pipeline completo)
+        run: pytest -v
+
+  docker:
+    name: Docker (compose e imagem)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Valida o docker-compose.yml
+        run: docker compose config -q
+
+      - name: Constroi a imagem do projeto
+        run: docker compose build app

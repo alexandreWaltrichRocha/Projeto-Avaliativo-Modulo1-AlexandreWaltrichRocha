@@ -1,5 +1,7 @@
 # Transparência no Cartão Corporativo do Governo Federal (2025)
 
+![CI](https://github.com/alexandreWaltrichRocha/Projeto-Avaliativo-Modulo1-AlexandreWaltrichRocha/actions/workflows/ci.yml/badge.svg)
+
 **Autor(a):** Alexandre Waltrich Rocha · **Turma:** 09 · **Módulo 1:** Análise de Dados com Python
 
 ## 1. O problema
@@ -215,3 +217,30 @@ O IBGE sacou R$ 5,57 milhões, **63%** do seu gasto, e, junto com a Polícia Fed
 - Há **um único ano** (2025): não dá para dizer se os padrões, como o pico de dezembro, se repetem.
 - A busca por intermediadoras é feita pelo **nome** (`LIKE`) e, por isso, é aproximada.
 - **Melhorias:** incluir os anos anteriores para comparar sazonalidade; classificar os favorecidos por atividade econômica (CNAE) para ir além das intermediadoras; criar um painel (dashboard) a partir das tabelas Gold; agendar a carga mensal automaticamente; e executar o `validar.py` a cada carga, por exemplo em um fluxo de CI no GitHub Actions, para barrar dados quebrados.
+
+## 9. Extra: práticas de DevOps
+
+> Esta seção é um **extra**. Nada aqui altera ou substitui o que o enunciado pede (pipeline, notebook, DER e README); serve para mostrar que o projeto pode ser **reproduzido e verificado** em qualquer computador.
+
+| Prática | O que faz | Onde está |
+|---|---|---|
+| Contêineres | Sobe o MySQL, o pipeline e o Jupyter com um comando, igual em qualquer sistema | `Dockerfile`, `docker-compose.yml`, `.dockerignore` |
+| Infraestrutura como código | O banco e as tabelas são criados pelo mesmo `sql/0_criar_banco.sql` do enunciado, montado no contêiner | `docker-compose.yml` |
+| Segredos fora do código | Senha só no `.env` (ignorado pelo Git); no Docker há uma senha padrão que só existe no contêiner | `.env.example`, `.gitignore` |
+| Idempotência | Rodar de novo não duplica dados (`TRUNCATE`/`DELETE` antes de carregar) | `scripts/1_extrair.py`, `scripts/2_transformar.py` |
+| Validação de qualidade | 13 verificações provam que a Silver é fiel à Raw | `scripts/validar.py` |
+| Testes automáticos | 15 testes: 8 unitários e 7 que rodam o pipeline inteiro com uma **amostra sintética** (dados inventados, 12 meses) | `tests/` |
+| Integração contínua (CI) | A cada `push`, o GitHub sobe um MySQL, roda os testes e valida o Docker | `.github/workflows/ci.yml` |
+| Observabilidade | Cada etapa do pipeline registra o que fez na tabela `log_carga` | `sql/0_criar_banco.sql` |
+
+**Como rodar os testes** (fora do Docker):
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -v                          # roda só os testes unitários (os do pipeline são pulados)
+CPGF_PIPELINE_TESTE=1 pytest -v    # inclui o pipeline completo com a amostra sintética
+```
+
+> **Atenção:** o modo completo (`CPGF_PIPELINE_TESTE=1`) **recarrega as tabelas do banco configurado no `.env`** e exige a pasta `data/` vazia. Por isso ele não roda por acaso e deve ser usado em um banco de teste. No CI isso é feito automaticamente, em um banco descartável.
+
+**Por que uma amostra sintética?** Os dados reais ficam no Google Drive e não podem ir para o Git. A amostra (`tests/gerar_amostra.py`) reproduz o formato do Portal (`;`, latin-1, vírgula decimal, códigos `-1`, `-2` e `-11`, sigilosas, pessoa física e compra internacional) com nomes e valores inventados, o que permite testar o pipeline em segundos, sem internet e sem expor nenhum dado real.
