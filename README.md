@@ -19,7 +19,7 @@ O Cartão de Pagamento do Governo Federal (CPGF), o "cartão corporativo", tem o
 | matplotlib e seaborn | Gráficos exportados em PNG na pasta `graficos/` |
 | Jupyter Notebook | Análise (SQL, tabelas, gráficos e conclusões) em `notebooks/3_analise.ipynb` |
 | Arquitetura Medallion | Organização em camadas Raw → Silver → Gold |
-| Docker Compose | MySQL pronto com um comando (`docker compose up -d`), igual em qualquer computador |
+| Docker Compose | Sobe o MySQL, o pipeline e o Jupyter com um único comando (`docker compose up --build`), igual em qualquer computador |
 | Git e GitHub | Versionamento, com uma branch por etapa e commits curtos |
 
 ## 3. Arquitetura do pipeline
@@ -81,15 +81,38 @@ O `validar.py` roda **13 verificações**, entre elas: mesmo número de linhas n
 
 > **Só quer ver os resultados?** O notebook já está executado: abra `notebooks/3_analise.ipynb` direto aqui no GitHub, sem instalar nada. Os gráficos estão na pasta `graficos/`.
 
-Pré-requisitos: **Python 3.10 a 3.13**, **Git** e um MySQL 8, que pode ser **o do Docker** (opção A, a mais simples, funciona igual em Windows, macOS e Linux) ou um **MySQL já instalado** (opção B).
+Há duas formas. A **Opção 1 (Docker)** é a mais simples: não precisa instalar Python nem MySQL, nem criar o `.env`, e funciona igual em Windows, macOS e Linux.
 
-1. Clone o repositório e entre na pasta:
+### Opção 1: Docker (recomendada)
+
+1. Instale o [Docker](https://www.docker.com/products/docker-desktop/) (Docker Desktop no Windows e no macOS) e deixe-o aberto.
+2. Clone o repositório e entre na pasta:
 
    ```bash
    git clone https://github.com/alexandreWaltrichRocha/Projeto-Avaliativo-Modulo1-AlexandreWaltrichRocha.git
    cd Projeto-Avaliativo-Modulo1-AlexandreWaltrichRocha
    ```
 
+3. Suba tudo com um único comando:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   Ele sobe o MySQL, cria o banco e as tabelas, baixa os dados, carrega as camadas Raw e Silver, roda a validação (`validar.py`) e abre o Jupyter. **A primeira vez leva alguns minutos.**
+
+4. Quando aparecer a mensagem `PRONTO! Abra no navegador`, abra: <http://localhost:8888/notebooks/notebooks/3_analise.ipynb> e use *Run > Run All Cells* para refazer a análise e os gráficos.
+
+Para desligar, aperte `Ctrl+C` no terminal. Para desligar **e apagar o banco** (recomeçar do zero): `docker compose down -v`.
+
+> A senha padrão do banco é `cpgf123` (só existe dentro do Docker). Para usar outra, crie um arquivo `.env` com a linha `MYSQL_PASSWORD=sua_senha`.
+> Se o download do Google Drive falhar, copie o arquivo `cpgf_2025.zip` para uma pasta `data/` na raiz do projeto e rode o comando de novo: ele detecta o arquivo e pula o download.
+
+### Opção 2: sem Docker (Python e MySQL instalados)
+
+Pré-requisitos: **Python 3.10 a 3.13**, **Git** e **MySQL 8** em execução.
+
+1. Clone o repositório e entre na pasta (comandos da opção 1).
 2. Crie o ambiente virtual e instale as dependências:
 
    ```bash
@@ -98,30 +121,17 @@ Pré-requisitos: **Python 3.10 a 3.13**, **Git** e um MySQL 8, que pode ser **o 
    pip install -r requirements.txt
    ```
 
-3. Crie o arquivo de credenciais a partir do modelo (o `.env` não vai para o Git):
+3. Crie o arquivo de credenciais a partir do modelo e coloque a **sua** senha do MySQL (o `.env` não vai para o Git):
 
    ```bash
    cp .env.example .env             # Windows: copy .env.example .env
    ```
 
-   Abra o `.env` e troque `sua_senha_aqui` por uma senha à sua escolha. **Se for usar o Docker, troque também `MYSQL_HOST=localhost` por `MYSQL_HOST=127.0.0.1`.**
+4. Crie o banco e as tabelas (pelo MySQL Workbench: *File > Open SQL Script* e execute, ou pelo terminal):
 
-4. Crie o banco e as tabelas:
-
-   - **Opção A, Docker:** sobe o MySQL e cria o banco e as tabelas sozinho, usando a senha do `.env`:
-
-     ```bash
-     docker compose up -d
-     docker compose ps                # aguarde o status "healthy" (cerca de 30 segundos)
-     ```
-
-     Para desligar: `docker compose down`. Para apagar tudo e recomeçar: `docker compose down -v`.
-
-   - **Opção B, MySQL instalado:** use a mesma senha do seu MySQL no `.env` e rode (ou abra o arquivo no MySQL Workbench: *File > Open SQL Script*):
-
-     ```bash
-     mysql -u root -p < sql/0_criar_banco.sql
-     ```
+   ```bash
+   mysql -u root -p < sql/0_criar_banco.sql
+   ```
 
 5. Confira o ambiente:
 
@@ -135,8 +145,6 @@ Pré-requisitos: **Python 3.10 a 3.13**, **Git** e um MySQL 8, que pode ser **o 
    python scripts/1_extrair.py      # baixa os dados do Drive e carrega a camada Raw
    python scripts/2_transformar.py  # carrega a camada Silver
    ```
-
-   > Se o download do Google Drive falhar, copie o arquivo `cpgf_2025.zip` para a pasta `data/` e rode o script de novo: ele detecta o arquivo e pula o download.
 
 7. Valide a qualidade dos dados (deve terminar com "as 13 verificações passaram"):
 
