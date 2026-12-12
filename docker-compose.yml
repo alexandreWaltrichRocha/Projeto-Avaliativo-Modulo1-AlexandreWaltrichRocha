@@ -1,0 +1,30 @@
+# MySQL pronto para o projeto, sem instalar nada alem do Docker.
+#
+#   docker compose up -d      sobe o MySQL e cria o banco e as tabelas sozinho
+#   docker compose down       desliga (os dados continuam guardados)
+#   docker compose down -v    desliga e APAGA tudo (para recomecar do zero)
+#
+# A senha vem do arquivo .env (variavel MYSQL_PASSWORD), o mesmo que os scripts
+# Python usam. No .env use MYSQL_HOST=127.0.0.1 quando estiver com o Docker.
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: cpgf_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    command: --max_allowed_packet=256M
+    volumes:
+      - cpgf_dados:/var/lib/mysql
+      # roda uma unica vez, na primeira vez que o banco e criado
+      - ./sql/0_criar_banco.sql:/docker-entrypoint-initdb.d/0_criar_banco.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --protocol=tcp -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  cpgf_dados:
