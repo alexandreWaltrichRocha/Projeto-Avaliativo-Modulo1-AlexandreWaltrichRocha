@@ -1,0 +1,12 @@
+# Nao envia estas pastas para o build do Docker (deixa o build rapido e leve)
+.git
+.github
+.venv
+venv
+data
+*.zip
+*.csv
+.env
+__pycache__
+.ipynb_checkpoints
+graficos
