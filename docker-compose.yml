@@ -1,20 +1,19 @@
-# MySQL pronto para o projeto, sem instalar nada alem do Docker.
+# Projeto inteiro em Docker. Unico requisito: ter o Docker instalado.
 #
-#   docker compose up -d      sobe o MySQL e cria o banco e as tabelas sozinho
-#   docker compose down       desliga (os dados continuam guardados)
-#   docker compose down -v    desliga e APAGA tudo (para recomecar do zero)
+#   docker compose up --build     sobe o MySQL, roda o pipeline, valida e abre o Jupyter
+#   (depois abra no navegador)    http://localhost:8888/notebooks/notebooks/3_analise.ipynb
 #
-# A senha vem do arquivo .env (variavel MYSQL_PASSWORD), o mesmo que os scripts
-# Python usam. No .env use MYSQL_HOST=127.0.0.1 quando estiver com o Docker.
+#   Ctrl+C                        desliga (os dados do banco continuam guardados)
+#   docker compose down -v        desliga e APAGA o banco para recomecar do zero
+#
+# Nao precisa criar o arquivo .env: a senha padrao do banco e "cpgf123".
+# Para usar outra senha, crie um .env com a linha MYSQL_PASSWORD=sua_senha
 services:
   mysql:
     image: mysql:8.0
     container_name: cpgf_mysql
-    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}
-    ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-cpgf123}
     command: --max_allowed_packet=256M
     volumes:
       - cpgf_dados:/var/lib/mysql
@@ -24,7 +23,29 @@ services:
       test: ["CMD-SHELL", "mysqladmin ping --protocol=tcp -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
-      retries: 30
+      retries: 40
+    # (opcional) para abrir o banco no MySQL Workbench, descomente:
+    # ports:
+    #   - "3307:3306"
+
+  app:
+    build: .
+    container_name: cpgf_app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-cpgf123}
+      MYSQL_DATABASE: cartao_corporativo
+    volumes:
+      - ./:/app
+    ports:
+      - "127.0.0.1:8888:8888"
+    # Executa em ordem: carga Raw, carga Silver, validacao e, por fim, abre o Jupyter.
+    command: ["sh", "-c", "python scripts/1_extrair.py && python scripts/2_transformar.py && python scripts/validar.py && echo && echo '=== PRONTO! Abra no navegador: http://localhost:8888/notebooks/notebooks/3_analise.ipynb ===' && echo && jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root --ServerApp.token= --ServerApp.password="]
 
 volumes:
   cpgf_dados:
