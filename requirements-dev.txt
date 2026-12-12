@@ -1,0 +1,3 @@
+# Dependencias so para desenvolvimento e testes (extra de DevOps).
+# Instale com:  pip install -r requirements.txt -r requirements-dev.txt
+pytest>=8.0,<9
